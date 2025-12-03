@@ -1,21 +1,49 @@
 import { useEffect, useState } from "react";
-import { View, Text, TouchableOpacity, ScrollView } from "react-native";
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  ScrollView,
+  ActivityIndicator,
+} from "react-native";
 import { getReciters } from "@/services/quranAPI";
+import { ReciterItem } from "@/DTO/reciterDTO";
 import { useRouter } from "expo-router";
 
-interface Reciter {
-  id: number | string;
-  name: string;
-  style?: string;
-}
-
 export default function Reciters() {
-  const [reciters, setReciters] = useState<Reciter[]>([]);
+  const [reciters, setReciters] = useState<ReciterItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const router = useRouter();
 
   useEffect(() => {
-    getReciters().then(setReciters);
+    async function load() {
+      try {
+        const data = await getReciters();
+        setReciters(data.reciters);
+      } catch (err) {
+        console.log("Error loading reciters:", err);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    load();
   }, []);
+
+  if (loading) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          justifyContent: "center",
+          alignItems: "center",
+        }}
+      >
+        <ActivityIndicator size="large" />
+        <Text style={{ marginTop: 10 }}>Loading reciters...</Text>
+      </View>
+    );
+  }
 
   return (
     <ScrollView style={{ flex: 1, padding: 20 }}>
@@ -45,7 +73,13 @@ export default function Reciters() {
             {reciter.name}
           </Text>
 
-          <Text style={{ color: "#777" }}>{reciter.style || "Reciter"}</Text>
+          <Text style={{ color: "#777", marginTop: 5 }}>
+            {reciter.style?.name || "Unknown style"}
+          </Text>
+
+          <Text style={{ color: "#888", marginTop: 2 }}>
+            Qirā’ah: {reciter.qirat?.name || "Unknown"}
+          </Text>
         </TouchableOpacity>
       ))}
     </ScrollView>

@@ -1,32 +1,63 @@
+// app/(tabs)/_layout.tsx
+import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
-import { Text } from "react-native";
+import { StyleSheet } from "react-native";
 
 export default function TabLayout() {
   return (
-    <Tabs>
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarStyle: {
+          height: 90,
+          paddingBottom: 10,
+          paddingTop: 10,
+        },
+      }}
+    >
       <Tabs.Screen
-        name="reciters"
+        name="index"
         options={{
-          title: "Reciters",
-          tabBarIcon: () => <Text>🎤</Text>,
+          tabBarLabel: "Home",
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="home-outline" size={24} color={color} />
+          ),
         }}
       />
 
-      <Tabs.Screen
-        name="surahs"
+      {/* <Tabs.Screen
+        name="search"
         options={{
-          title: "Surahs",
-          tabBarIcon: () => <Text>📖</Text>,
+          tabBarLabel: "Search",
+          tabBarIcon: ({ color }) => (
+            <Ionicons name="search-outline" size={24} color={color} />
+          ),
         }}
-      />
+      /> */}
 
-      <Tabs.Screen
-        name="player"
+      {/* <Tabs.Screen
+        name="library"
         options={{
-          title: "Player",
-          tabBarIcon: () => <Text>▶️</Text>,
+          tabBarLabel: "Library",
+          tabBarIcon: ({ color }) => (
+            <Ionicons name="library-outline" size={24} color={color} />
+          ),
         }}
-      />
+      /> */}
+
+      {/* <Tabs.Screen
+        name="about"
+        options={{
+          tabBarLabel: "About",
+          tabBarIcon: ({ color }) => (
+            <Ionicons
+              name="information-circle-outline"
+              size={24}
+              color={color}
+            />
+          ),
+        }}
+      /> */}
     </Tabs>
   );
 }

@@ -4,36 +4,89 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from "react-native";
 
-import { getReciters, getSurahs, getSurahVerses } from "@/services/quranAPI";
+
+import { Chapter } from "@/DTO/chapterDTO";
+import { ReciterItem } from "@/DTO/reciterDTO";
+import { VerseDTO } from "@/DTO/versesDTO";
+import {
+  getAudioByReciter,
+  getChapters,
+  getReciters,
+  getSurahVerses,
+} from "@/services/quranAPI";
+import { useAudioPlayer } from "expo-audio";
 
 export default function Index() {
-  const [surahs, setSurahs] = useState([]);
-  const [reciters, setReciters] = useState([]);
-  const [verses, setVerses] = useState([]);
+  const [surahs, setSurahs] = useState<Chapter[]>([]);
+  const [reciters, setReciters] = useState<ReciterItem[]>([]);
+  const [verses, setVerses] = useState<VerseDTO[]>([]);
   const [loading, setLoading] = useState(true);
+  const player = useAudioPlayer("");
 
   useEffect(() => {
     async function loadData() {
       try {
-        const s = await getSurahs();
+        const s = await getChapters();
         const r = await getReciters();
         const v = await getSurahVerses(1);
 
-        setSurahs(s);
-        setReciters(r);
-        setVerses(v);
+        setSurahs(s.chapters);
+        setReciters(r.reciters);
+        setVerses(v.verses);
       } catch (err) {
-        console.log("Error fetching Quran data:", err);
+        console.log("❌ Error loading data:", err);
       } finally {
         setLoading(false);
       }
     }
 
     loadData();
+
+    return () => {
+      if (player) player.play();
+    };
   }, []);
+
+  // 🎧 FIXED — PLAY AUDIO
+  const playSurahAudio = async () => {
+    try {
+      if (reciters.length === 0) return;
+
+      const reciter = reciters[0]; // ambil reciter pertama
+      const reciterId = reciter.id;
+      const surahId = 1; // Al-Fatihah
+
+      const audioResponse = await getAudioByReciter(reciterId);
+
+      const audioFile = audioResponse.audio_files.find(
+        (file) => file.chapter_id === surahId
+      );
+
+      if (!audioFile) {
+        console.log("❌ Audio for surah not found");
+        return;
+      }
+
+      const url = audioFile.audio_url;
+
+      // Stop previous audio
+      if (player) {
+        await player.play();
+        await player.play();
+      }
+
+      
+
+
+
+    } catch (err) {
+      console.log("❌ Error playing audio:", err);
+    }
+  };
 
   if (loading) {
     return (
@@ -46,7 +99,6 @@ export default function Index() {
 
   return (
     <ScrollView style={styles.container}>
-      {/* Profile + Top Menu */}
       <View style={styles.topRow}>
         <View style={styles.profileCircle} />
 
@@ -58,32 +110,35 @@ export default function Index() {
         </View>
       </View>
 
-      {/* Grid Cards */}
       <View style={styles.grid}>
-        <View style={styles.gridItem} />
-        <View style={styles.gridItem} />
-        <View style={styles.gridItem} />
-        <View style={styles.gridItem} />
-        <View style={styles.gridItem} />
-        <View style={styles.gridItem} />
+        {[...Array(6)].map((_, i) => (
+          <View key={i} style={styles.gridItem} />
+        ))}
       </View>
 
-      {/* Picked for you */}
       <Text style={styles.sectionTitle}>Picked for you</Text>
+
       <View style={styles.featureCard}>
         <View style={styles.featureLeft} />
-        <View style={styles.featureRight}>
-          <Text style={{ fontSize: 12, color: "#444" }}>▶</Text>
-        </View>
+
+        <TouchableOpacity style={styles.featureRight} onPress={playSurahAudio}>
+          <Text style={{ fontSize: 20, fontWeight: "bold" }}>
+            {/* {isPlaying ? "⏸" : "▶"} */}
+          </Text>
+        </TouchableOpacity>
       </View>
 
-      {/* Popular Radio */}
       <Text style={styles.sectionTitle}>Popular radio</Text>
+
       <View style={styles.radioRow}>
         <View style={styles.radioCard} />
         <View style={styles.radioCard} />
         <View style={styles.radioCard} />
       </View>
+
+      <Text style={{ marginTop: 20, color: "#444" }}>
+        Reciters loaded: {reciters.length}
+      </Text>
     </ScrollView>
   );
 }

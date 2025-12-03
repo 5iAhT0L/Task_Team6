@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
-import { View, Text, ScrollView, TouchableOpacity } from "react-native";
-import { getSurahs, getAudioByReciter } from "@/services/quranAPI";
+import { getChapters } from "@/services/quranAPI";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useState } from "react";
+import { ScrollView, Text, TouchableOpacity } from "react-native";
 
+// DTO untuk 1 Surah
 interface Surah {
   id: number;
   name_simple: string;
@@ -15,7 +16,9 @@ export default function Surahs() {
   const { reciterId } = useLocalSearchParams();
 
   useEffect(() => {
-    getSurahs().then(setSurahs);
+    getChapters()
+      .then((res) => setSurahs(res.chapters))
+      .catch(console.error);
   }, []);
 
   return (
@@ -45,7 +48,8 @@ export default function Surahs() {
           <Text style={{ fontSize: 18, fontWeight: "600" }}>
             {s.id}. {s.name_simple}
           </Text>
-          <Text style={{ color: "#666" }}>{s.translated_name.name}</Text>
+
+          <Text style={{ color: "#666" }}>{s.translated_name?.name}</Text>
         </TouchableOpacity>
       ))}
     </ScrollView>
