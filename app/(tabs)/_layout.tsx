@@ -1,7 +1,6 @@
 // app/(tabs)/_layout.tsx
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
-import { StyleSheet } from "react-native";
 
 export default function TabLayout() {
   return (
@@ -9,33 +8,39 @@ export default function TabLayout() {
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          height: 90,
+          height: 70,
           paddingBottom: 10,
           paddingTop: 10,
+          backgroundColor: "#13312A",
         },
+        tabBarActiveTintColor: "#1DB954",
+        tabBarInactiveTintColor: "#ffffff",
       }}
     >
+      {/* HOME */}
       <Tabs.Screen
         name="index"
         options={{
           tabBarLabel: "Home",
-          tabBarIcon: ({ color, size }) => (
+          tabBarIcon: ({ color }) => (
             <Ionicons name="home-outline" size={24} color={color} />
           ),
         }}
       />
 
-      {/* <Tabs.Screen
-        name="search"
+      {/* FAVORITE */}
+      <Tabs.Screen
+        name="favorite"
         options={{
-          tabBarLabel: "Search",
+          tabBarLabel: "Favorite",
           tabBarIcon: ({ color }) => (
-            <Ionicons name="search-outline" size={24} color={color} />
+            <Ionicons name="heart-outline" size={24} color={color} />
           ),
         }}
-      /> */}
+      />
 
-      {/* <Tabs.Screen
+      {/* LIBRARY */}
+      <Tabs.Screen
         name="library"
         options={{
           tabBarLabel: "Library",
@@ -43,9 +48,10 @@ export default function TabLayout() {
             <Ionicons name="library-outline" size={24} color={color} />
           ),
         }}
-      /> */}
+      />
 
-      {/* <Tabs.Screen
+      {/* ABOUT */}
+      <Tabs.Screen
         name="about"
         options={{
           tabBarLabel: "About",
@@ -57,7 +63,7 @@ export default function TabLayout() {
             />
           ),
         }}
-      /> */}
+      />
     </Tabs>
   );
 }

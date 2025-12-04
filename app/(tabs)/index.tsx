@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { Chapter } from "@/DTO/chapterDTO";
 import { ReciterItem } from "@/DTO/reciterDTO";
@@ -18,15 +19,41 @@ import {
   getReciters,
   getSurahVerses,
 } from "@/services/quranAPI";
+
 import { useAudioPlayer } from "expo-audio";
+import { useRouter } from "expo-router";
 
 export default function Index() {
   const [surahs, setSurahs] = useState<Chapter[]>([]);
   const [reciters, setReciters] = useState<ReciterItem[]>([]);
   const [verses, setVerses] = useState<VerseDTO[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const router = useRouter();
   const player = useAudioPlayer("");
 
+  const [favorites, setFavorites] = useState<number[]>([]);
+  const [history, setHistory] = useState<number[]>([]);
+
+  const [favoriteSurahs, setFavoriteSurahs] = useState<number[]>([]);
+
+  /* ---------------- MINI PLAYER STATES ---------------- */
+  const [miniAudioUrl, setMiniAudioUrl] = useState<string | null>(null);
+  const [miniLoading, setMiniLoading] = useState(false);
+
+  // EXPO AUDIO PLAYER INSTANCE
+  const miniPlayer = useAudioPlayer(miniAudioUrl);
+
+  // Make mini-player update smoothly like player.tsx
+  const [, forceRenderMini] = useState(0);
+  useEffect(() => {
+    const interval = setInterval(() => {
+      forceRenderMini((x) => x + 1);
+    }, 300);
+    return () => clearInterval(interval);
+  }, []);
+
+  /* ---------------- LOAD ALL HOME DATA ---------------- */
   useEffect(() => {
     async function loadData() {
       try {
@@ -37,6 +64,15 @@ export default function Index() {
         setSurahs(s.chapters);
         setReciters(r.reciters);
         setVerses(v.verses);
+
+        const fav = await AsyncStorage.getItem("favorites");
+        if (fav) setFavorites(JSON.parse(fav));
+
+        const hist = await AsyncStorage.getItem("recent_history");
+        if (hist) setHistory(JSON.parse(hist));
+
+        const favSurahs = await AsyncStorage.getItem("favorite_surahs");
+        if (favSurahs) setFavoriteSurahs(JSON.parse(favSurahs));
       } catch (err) {
         console.log("❌ Error loading data:", err);
       } finally {
@@ -51,14 +87,55 @@ export default function Index() {
     };
   }, []);
 
-  // 🎧 FIXED — PLAY AUDIO
+  /* ---------------- MINI PLAYER AUDIO FETCH ---------------- */
+  const loadMiniAudio = async (surahId: number, reciterId: number) => {
+    try {
+      setMiniLoading(true);
+
+      const data = await getAudioByReciter(reciterId);
+
+      const audio = data.audio_files.find(
+        (i) => i.chapter_id === Number(surahId)
+      );
+
+      setMiniAudioUrl(audio?.audio_url ?? null);
+    } catch (error) {
+      console.log("Mini audio error:", error);
+      setMiniAudioUrl(null);
+    } finally {
+      setMiniLoading(false);
+    }
+  };
+
+  // AUTO LOAD MINI-PLAYER AUDIO WHEN HISTORY CHANGES
+  useEffect(() => {
+    if (history.length === 0) return;
+
+    const surahId = history[0];
+    const reciterId = reciters[0]?.id; // default first reciter
+
+    if (reciterId) loadMiniAudio(surahId, reciterId);
+  }, [history, reciters]);
+
+  /* ---------------- MINI PLAYER CONTROLS ---------------- */
+  const miniPlay = async () => {
+    if (!miniAudioUrl) return;
+    miniPlayer?.play();
+  };
+
+  const miniPause = async () => {
+    if (!miniAudioUrl) return;
+    miniPlayer?.pause();
+  };
+
+  /* ---------------- MAIN PLAYER PLAY (UNCHANGED) ---------------- */
   const playSurahAudio = async () => {
     try {
       if (reciters.length === 0) return;
 
-      const reciter = reciters[0]; // ambil reciter pertama
+      const reciter = reciters[0];
       const reciterId = reciter.id;
-      const surahId = 1; // Al-Fatihah
+      const surahId = 1;
 
       const audioResponse = await getAudioByReciter(reciterId);
 
@@ -66,26 +143,45 @@ export default function Index() {
         (file) => file.chapter_id === surahId
       );
 
-      if (!audioFile) {
-        console.log("❌ Audio for surah not found");
-        return;
-      }
+      if (!audioFile) return;
 
-      const url = audioFile.audio_url;
-
-      // Stop previous audio
       if (player) {
         await player.play();
-        await player.play();
       }
 
-      
-
-
-
+      const updated = [...new Set([surahId, ...history])].slice(0, 10);
+      setHistory(updated);
+      await AsyncStorage.setItem("recent_history", JSON.stringify(updated));
     } catch (err) {
       console.log("❌ Error playing audio:", err);
     }
+  };
+
+  /* ---------------- FAVORITES ---------------- */
+  const toggleFavorite = async (id: number) => {
+    let updated: number[] = [];
+
+    if (favorites.includes(id)) {
+      updated = favorites.filter((r) => r !== id);
+    } else {
+      updated = [...favorites, id];
+    }
+
+    setFavorites(updated);
+    await AsyncStorage.setItem("favorites", JSON.stringify(updated));
+  };
+
+  const toggleFavoriteSurah = async (id: number) => {
+    let updated: number[] = [];
+
+    if (favoriteSurahs.includes(id)) {
+      updated = favoriteSurahs.filter((s) => s !== id);
+    } else {
+      updated = [...favoriteSurahs, id];
+    }
+
+    setFavoriteSurahs(updated);
+    await AsyncStorage.setItem("favorite_surahs", JSON.stringify(updated));
   };
 
   if (loading) {
@@ -97,58 +193,169 @@ export default function Index() {
     );
   }
 
+  const popularReciters = reciters.slice(0, 3);
+  const pickedSurah = surahs.find((s) => s.id === history[0]);
+
   return (
     <ScrollView style={styles.container}>
+      {/* TOP ROW */}
       <View style={styles.topRow}>
-        <View style={styles.profileCircle} />
+        <TouchableOpacity style={styles.profileCircle}>
+          <Text style={styles.profileIcon}>AT</Text>
+        </TouchableOpacity>
 
         <View style={styles.menuRow}>
-          <View style={[styles.menuBtn, styles.menuActive]} />
-          <View style={styles.menuBtn} />
-          <View style={styles.menuBtn} />
-          <View style={styles.menuBtn} />
+          <TouchableOpacity
+            style={styles.menuBtn}
+            onPress={() => router.push("/reciters")}
+          >
+            <Text style={styles.menuText}>🎤</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuBtn}
+            onPress={() => router.push("/surahs")}
+          >
+            <Text style={styles.menuText}>📖</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuBtn}
+            onPress={() => router.push("/player")}
+          >
+            <Text style={styles.menuText}>▶️</Text>
+          </TouchableOpacity>
         </View>
       </View>
 
-      <View style={styles.grid}>
-        {[...Array(6)].map((_, i) => (
-          <View key={i} style={styles.gridItem} />
+      {/* MINI PLAYER */}
+      <View>
+        <Text style={styles.sectionTitle}>Picked for you</Text>
+
+        <View style={styles.miniPlayer}>
+          <View style={styles.miniLeft}>
+            {pickedSurah ? (
+              <>
+                <Text style={styles.miniTitle}>{pickedSurah.name_simple}</Text>
+                <Text style={styles.miniSubtitle}>
+                  Surah {pickedSurah.id}
+                </Text>
+              </>
+            ) : (
+              <Text style={styles.miniTitle}>No history yet</Text>
+            )}
+          </View>
+
+          <View style={styles.miniRight}>
+            <TouchableOpacity disabled>
+              <Text style={styles.miniIcon}>⏮</Text>
+            </TouchableOpacity>
+
+            {miniLoading ? (
+              <ActivityIndicator color="#fff" />
+            ) : miniPlayer?.playing ? (
+              <TouchableOpacity onPress={miniPause}>
+                <Text style={styles.miniIcon}>⏸</Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity onPress={miniPlay}>
+                <Text style={styles.miniIcon}>▶</Text>
+              </TouchableOpacity>
+            )}
+
+            <TouchableOpacity disabled>
+              <Text style={styles.miniIcon}>⏭</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+
+      {/* POPULAR RECITERS */}
+      <Text style={styles.sectionTitle}>Popular Reciter</Text>
+
+      <View style={styles.radioRow}>
+        {popularReciters.map((r) => (
+          <TouchableOpacity
+            key={r.id}
+            style={styles.radioCard}
+            onPress={() => toggleFavorite(r.id)}
+          >
+            <Text style={styles.radioName}>{r.name}</Text>
+            <Text style={styles.radioFav}>
+              {favorites.includes(r.id) ? "❤️" : "🤍"}
+            </Text>
+          </TouchableOpacity>
         ))}
       </View>
 
-      <Text style={styles.sectionTitle}>Picked for you</Text>
+      {/* FAVORITE RECITER LIST */}
+      <Text style={styles.sectionTitle}>Your Favorite Reciters</Text>
 
-      <View style={styles.featureCard}>
-        <View style={styles.featureLeft} />
+      <View style={{ marginBottom: 20 }}>
+        {favorites.length === 0 ? (
+          <Text style={{ color: "#F6E9CA" }}>No favorite reciters yet.</Text>
+        ) : (
+          favorites.map((id) => {
+            const rec = reciters.find((r) => r.id === id);
+            if (!rec) return null;
 
-        <TouchableOpacity style={styles.featureRight} onPress={playSurahAudio}>
-          <Text style={{ fontSize: 20, fontWeight: "bold" }}>
-            {/* {isPlaying ? "⏸" : "▶"} */}
-          </Text>
-        </TouchableOpacity>
+            return (
+              <TouchableOpacity
+                key={id}
+                style={styles.favCard}
+                onPress={() =>
+                  router.push(`/player?surahId=1&reciterId=${id}`)
+                }
+              >
+                <Text style={styles.favText}>{rec.name}</Text>
+                <Text style={{ fontSize: 20, color: "#F6E9CA" }}>▶</Text>
+              </TouchableOpacity>
+            );
+          })
+        )}
       </View>
 
-      <Text style={styles.sectionTitle}>Popular radio</Text>
+      {/* FAVORITE SURAHS */}
+      <Text style={styles.sectionTitle}>Your Favorite Surahs</Text>
 
-      <View style={styles.radioRow}>
-        <View style={styles.radioCard} />
-        <View style={styles.radioCard} />
-        <View style={styles.radioCard} />
+      <View style={{ marginBottom: 30 }}>
+        {favoriteSurahs.length === 0 ? (
+          <Text style={{ color: "#F6E9CA" }}>No favorite surahs yet.</Text>
+        ) : (
+          favoriteSurahs.map((id) => {
+            const surah = surahs.find((s) => s.id === id);
+            if (!surah) return null;
+
+            return (
+              <TouchableOpacity
+                key={id}
+                style={styles.favCard}
+                onPress={() =>
+                  router.push(`/player?surahId=${id}&reciterId=1`)
+                }
+              >
+                <Text style={styles.favText}>{surah.name_simple}</Text>
+
+                <TouchableOpacity onPress={() => toggleFavoriteSurah(id)}>
+                  <Text style={{ fontSize: 22 }}>❤️</Text>
+                </TouchableOpacity>
+              </TouchableOpacity>
+            );
+          })
+        )}
       </View>
-
-      <Text style={{ marginTop: 20, color: "#444" }}>
-        Reciters loaded: {reciters.length}
-      </Text>
     </ScrollView>
   );
 }
+
+/* ======================== STYLES ========================= */
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     padding: 20,
+    backgroundColor: "#13312A",
   },
-
   center: {
     flex: 1,
     justifyContent: "center",
@@ -165,79 +372,132 @@ const styles = StyleSheet.create({
   profileCircle: {
     width: 60,
     height: 60,
-    backgroundColor: "#ddd",
+    backgroundColor: "#155446",
     borderRadius: 30,
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 2,
+    borderColor: "#C69A72",
+  },
+
+  profileIcon: {
+    fontSize: 28,
+    color: "#F6E9CA",
   },
 
   menuRow: {
     flexDirection: "row",
-    marginLeft: 15,
-    gap: 10,
+    marginLeft: 20,
+    gap: 12,
   },
 
   menuBtn: {
-    width: 60,
-    height: 15,
-    backgroundColor: "#ccc",
-    borderRadius: 10,
+    width: 50,
+    height: 50,
+    backgroundColor: "#155446",
+    borderRadius: 15,
+    justifyContent: "center",
+    alignItems: "center",
+    borderWidth: 1.5,
+    borderColor: "#C69A72",
   },
 
-  menuActive: {
-    backgroundColor: "#2f6f6f",
-  },
-
-  grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-    marginBottom: 20,
-  },
-
-  gridItem: {
-    width: "47%",
-    height: 55,
-    backgroundColor: "#ddd",
-    borderRadius: 10,
+  menuText: {
+    fontSize: 22,
+    color: "#F6E9CA",
   },
 
   sectionTitle: {
-    fontSize: 17,
-    fontWeight: "600",
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#F6E9CA",
     marginVertical: 10,
   },
 
-  featureCard: {
+  /* MINI PLAYER */
+  miniPlayer: {
     width: "100%",
-    height: 120,
-    backgroundColor: "#eee",
+    height: 90,
+    backgroundColor: "#155446",
     borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: "#C69A72",
     flexDirection: "row",
-    marginBottom: 20,
-  },
-
-  featureLeft: {
-    width: "50%",
-    backgroundColor: "#bbb",
-    borderTopLeftRadius: 12,
-    borderBottomLeftRadius: 12,
-  },
-
-  featureRight: {
-    width: "50%",
-    justifyContent: "center",
+    paddingHorizontal: 15,
+    justifyContent: "space-between",
     alignItems: "center",
+  },
+
+  miniLeft: {
+    flexDirection: "column",
+  },
+
+  miniTitle: {
+    color: "#F6E9CA",
+    fontSize: 18,
+    fontWeight: "700",
+  },
+
+  miniSubtitle: {
+    color: "#C69A72",
+    marginTop: 3,
+  },
+
+  miniRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 18,
+  },
+
+  miniIcon: {
+    fontSize: 26,
+    color: "#F6E9CA",
   },
 
   radioRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 20,
+    marginBottom: 30,
   },
 
   radioCard: {
     width: "31%",
-    height: 110,
-    backgroundColor: "#ccc",
+    height: 120,
+    backgroundColor: "#155446",
+    borderRadius: 12,
+    padding: 10,
+    justifyContent: "space-between",
+    borderWidth: 1.5,
+    borderColor: "#C69A72",
+  },
+
+  radioName: {
+    color: "#F6E9CA",
+    fontWeight: "700",
+    fontSize: 14,
+  },
+
+  radioFav: {
+    fontSize: 22,
+    textAlign: "right",
+    color: "#C69A72",
+  },
+
+  favCard: {
+    width: "100%",
+    height: 60,
+    backgroundColor: "#155446",
     borderRadius: 10,
+    marginBottom: 10,
+    paddingHorizontal: 15,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+
+  favText: {
+    color: "#F6E9CA",
+    fontSize: 16,
+    fontWeight: "600",
   },
 });
