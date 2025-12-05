@@ -1,50 +1,65 @@
-# Welcome to your Expo app 👋
+# Islamic Playlist 
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A simple and peaceful Islamic audio application built with **Expo / React Native**, designed to help users listen to Islamic content anytime, anywhere.
 
-## Get started
+---
 
-1. Install dependencies
+## Overview
 
-   ```bash
-   npm install
-   ```
+**Islamic Playlist** provides a collection of Islamic audio such as:
 
-2. Start the app
+- Qur’an recitations
+- Popular Reciters 
+- All surahs from Quran
 
-   ```bash
-   npx expo start
-   ```
+The app is focused on providing a clean, distraction-free experience with smooth navigation using **Expo Router Tabs**.
 
-In the output, you'll find options to open the app in a
+---
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## Features
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+### Audio Playlist
 
-## Get a fresh project
+- Play, pause, and continue audio smoothly.
+- Lightweight UI with easy-to-use controls.
+- And some bunch of feature.. ( Might have little bit minor bug )
 
-When you're ready, run:
+---
 
+### Categories
+
+- Separate sections for Qur’an, nasheed, lectures, and more.
+- Organized layout for quick access.
+
+---
+
+### Simple UI
+
+- Clean and readable typography.
+- Optimized layout for mobile devices.
+
+---
+
+### Built With
+
+- **React Native ( Expo )**
+- **Expo Router**
+- **TypeScript** 
+- **React Native Icons** (` @expo/vector-icons `)
+- **API for getting the Quran surahs and Reciters** ``` https://api.quran.com/api/v4 ```
+- **API for getting the audio of reciters** ``` https://api.qurancdn.com/api/qdc/audio/reciters ```
+
+---
+
+## How to Run the Project
+
+1. **Clone the repository**
 ```bash
-npm run reset-project
+git clone https://github.com/yourusername/islamic-playlist.git
+cd islamic-playlist
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+---
 
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+© 2025 Islamic Playlist — All rights reserved.
+Developed by Team-6 with the intention of spreading beneficial knowledge.
